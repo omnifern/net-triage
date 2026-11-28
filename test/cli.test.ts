@@ -232,6 +232,35 @@ test("eval --list --json prints each fixture and its label as JSON, with no API 
   ]);
 });
 
+test("a flag with no value is refused before any API call, never run with its default", async () => {
+  assert.deepEqual(parseFlags(["eval", "--only"]).missingValue, ["--only"]);
+  assert.deepEqual(parseFlags(["eval", "--only", "--json"]).missingValue, ["--only"]);
+  assert.deepEqual(parseFlags(["eval", "--only", ","]).missingValue, ["--only"]);
+  assert.deepEqual(parseFlags(["log.txt", "--model"]).missingValue, ["--model"]);
+  assert.deepEqual(parseFlags(["eval", "--dir", "--list"]).missingValue, ["--dir"]);
+  assert.deepEqual(parseFlags(["eval", "--only", "acl-block", "--json"]).missingValue, []);
+  assert.deepEqual(parseFlags(["eval", "--only", "acl-block", "--json"]).only, ["acl-block"]);
+  assert.equal(parseFlags(["eval", "--only", "--json"]).json, true);
+  const client = {
+    messages: {
+      create: () => {
+        throw new Error("no API call expected");
+      },
+    },
+  } as unknown as Anthropic;
+  const seen: string[] = [];
+  const err = console.error;
+  console.error = (s: string) => seen.push(s);
+  try {
+    assert.equal(await main(["eval", "--only"], client), 2);
+    assert.equal(await main(["fixtures/acl-block/input.txt", "--model"], client), 2);
+  } finally {
+    console.error = err;
+  }
+  assert.match(seen[0], /^--only needs a value; nothing was run\.\nusage: net-triage/);
+  assert.match(seen[1], /^--model needs a value; nothing was run\./);
+});
+
 test("an unknown flag is refused before any API call, never run as if it weren't there", async () => {
   assert.deepEqual(parseFlags(["log.txt", "--jsn", "-x"]).unknown, ["--jsn", "-x"]);
   assert.deepEqual(parseFlags(["-", "--json"]).unknown, []);

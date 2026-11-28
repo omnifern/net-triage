@@ -20,6 +20,9 @@ export interface Flags {
   list: boolean;
   // flags that aren't net-triage's ("--jsn", "--modle"): a typo must not run, and spend, as if it weren't there
   unknown: string[];
+  // --model, --only or --dir with nothing after it, or with the next flag where its value should be
+  // ("eval --only --json"): left out, --only would run (and pay for) every fixture
+  missingValue: string[];
 }
 
 export function parseFlags(args: string[]): Flags {
@@ -33,11 +36,23 @@ export function parseFlags(args: string[]): Flags {
   let only: string[] | undefined;
   let list = false;
   const unknown: string[] = [];
+  const missingValue: string[] = [];
+  const valueOf = (flag: string, i: number): string | undefined => {
+    const v = args[i];
+    if (v === undefined || (v.startsWith("--") && v.length > 2)) {
+      missingValue.push(flag);
+      return undefined;
+    }
+    return v;
+  };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === "--model") {
-      const v = args[++i];
-      if (v !== undefined) model = v;
+      const v = valueOf(a, i + 1);
+      if (v !== undefined) {
+        model = v;
+        i++;
+      }
     } else if (a === "--no-thinking") {
       thinking = false;
     } else if (a === "--json") {
@@ -51,15 +66,21 @@ export function parseFlags(args: string[]): Flags {
         minAccuracy = v;
       else badMinAccuracy = raw ?? "";
     } else if (a === "--only") {
-      const v = args[++i];
-      if (v !== undefined)
+      const v = valueOf(a, i + 1);
+      if (v !== undefined) {
+        i++;
         only = v
           .split(",")
           .map((n) => n.trim())
           .filter(Boolean);
+        if (!only.length) missingValue.push(a); // "--only ," names nothing
+      }
     } else if (a === "--dir") {
-      const v = args[++i];
-      if (v !== undefined) dir = v;
+      const v = valueOf(a, i + 1);
+      if (v !== undefined) {
+        dir = v;
+        i++;
+      }
     } else if (a.startsWith("-") && a !== "-") {
       unknown.push(a);
     } else {
@@ -77,6 +98,7 @@ export function parseFlags(args: string[]): Flags {
     only,
     list,
     unknown,
+    missingValue,
   };
 }
 
@@ -134,6 +156,10 @@ export async function main(argv: string[], client?: Anthropic): Promise<number> 
   const flags = parseFlags(argv);
   if (flags.unknown.length) {
     console.error(`Unknown flag ${flags.unknown.join(", ")}; nothing was run.\n${USAGE}`);
+    return 2;
+  }
+  if (flags.missingValue.length) {
+    console.error(`${flags.missingValue.join(", ")} needs a value; nothing was run.\n${USAGE}`);
     return 2;
   }
   const command = flags.positionals[0];

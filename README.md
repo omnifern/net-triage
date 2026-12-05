@@ -1,6 +1,6 @@
 # net-triage
 
-[![CI](https://github.com/LeelaKrishna-R/net-triage/actions/workflows/ci.yml/badge.svg)](https://github.com/LeelaKrishna-R/net-triage/actions/workflows/ci.yml)
+[![CI](https://github.com/omnifern/net-triage/actions/workflows/ci.yml/badge.svg)](https://github.com/omnifern/net-triage/actions/workflows/ci.yml)
 
 **An AI agent that triages network logs and configs into structured, evidence-grounded diagnoses.**
 

@@ -163,6 +163,21 @@ export async function main(argv: string[], client?: Anthropic): Promise<number> 
     return 2;
   }
   const command = flags.positionals[0];
+  // A second log used to be dropped while the first was diagnosed, so `net-triage r1.log r2.log` looked like it
+  // covered both; and `eval acl-block` ran (and paid for) every fixture. Refused before any call.
+  const extra = flags.positionals.slice(1);
+  if (extra.length && command === "eval") {
+    console.error(
+      `eval takes no log (got ${extra.join(", ")}; pick fixtures with --only); nothing was run.`,
+    );
+    return 2;
+  }
+  if (extra.length) {
+    console.error(
+      `One log at a time: got ${flags.positionals.length} (${flags.positionals.join(", ")}); nothing was run.\n${USAGE}`,
+    );
+    return 2;
+  }
   const unpriced = flags.list ? undefined : unpricedModel(flags.model);
   if (unpriced) {
     console.error(unpriced);

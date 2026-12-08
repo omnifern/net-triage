@@ -283,3 +283,31 @@ test("an unknown flag is refused before any API call, never run as if it weren't
   assert.match(seen[0], /^Unknown flag --jsn; nothing was run\.\nusage: net-triage/);
   assert.match(seen[1], /^Unknown flag --no-thnking; nothing was run\./);
 });
+
+test("a second log is refused before any API call, never dropped while the first is diagnosed", async () => {
+  const client = {
+    messages: {
+      create: () => {
+        throw new Error("no API call expected");
+      },
+    },
+  } as unknown as Anthropic;
+  const seen: string[] = [];
+  const err = console.error;
+  console.error = (s: string) => seen.push(s);
+  try {
+    const log = "fixtures/acl-block/input.txt";
+    assert.equal(await main([log, "fixtures/bgp-neighbor-holdtime/input.txt"], client), 2);
+    assert.equal(await main(["eval", "acl-block"], client), 2);
+  } finally {
+    console.error = err;
+  }
+  assert.match(
+    seen[0],
+    /^One log at a time: got 2 \(fixtures\/acl-block\/input\.txt, fixtures\/bgp-neighbor-holdtime\/input\.txt\); nothing was run\.\nusage: net-triage/,
+  );
+  assert.match(
+    seen[1],
+    /^eval takes no log \(got acl-block; pick fixtures with --only\); nothing was run\./,
+  );
+});

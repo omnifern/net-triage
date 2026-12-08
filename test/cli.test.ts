@@ -311,3 +311,38 @@ test("a second log is refused before any API call, never dropped while the first
     /^eval takes no log \(got acl-block; pick fixtures with --only\); nothing was run\./,
   );
 });
+
+test("eval-only flags on a log are refused before any API call, never dropped while it is diagnosed", async () => {
+  assert.deepEqual(parseFlags(["log.txt", "--list", "--only", "a", "--list"]).evalOnly, [
+    "--list",
+    "--only",
+  ]);
+  assert.deepEqual(parseFlags(["eval", "--dir", "fx", "--min-accuracy", "0.9"]).evalOnly, [
+    "--dir",
+    "--min-accuracy",
+  ]);
+  const client = {
+    messages: {
+      create: () => {
+        throw new Error("no API call expected");
+      },
+    },
+  } as unknown as Anthropic;
+  const seen: string[] = [];
+  const err = console.error;
+  console.error = (s: string) => seen.push(s);
+  try {
+    const log = "fixtures/acl-block/input.txt";
+    assert.equal(await main([log, "--min-accuracy", "0.9"], client), 2);
+    assert.equal(await main([log, "--only", "acl-block", "--dir", "fixtures"], client), 2);
+    assert.equal(await main(["--list"], client), 2);
+  } finally {
+    console.error = err;
+  }
+  assert.match(
+    seen[0],
+    /^--min-accuracy only works with eval; nothing was run\.\nusage: net-triage/,
+  );
+  assert.match(seen[1], /^--only, --dir only work with eval; nothing was run\./);
+  assert.match(seen[2], /^--list only works with eval; nothing was run\./);
+});

@@ -23,6 +23,8 @@ export interface Flags {
   // --model, --only or --dir with nothing after it, or with the next flag where its value should be
   // ("eval --only --json"): left out, --only would run (and pay for) every fixture
   missingValue: string[];
+  // --only, --list, --dir or --min-accuracy given at all: they only mean something to eval
+  evalOnly: string[];
 }
 
 export function parseFlags(args: string[]): Flags {
@@ -37,6 +39,7 @@ export function parseFlags(args: string[]): Flags {
   let list = false;
   const unknown: string[] = [];
   const missingValue: string[] = [];
+  const evalOnly: string[] = [];
   const valueOf = (flag: string, i: number): string | undefined => {
     const v = args[i];
     if (v === undefined || (v.startsWith("--") && v.length > 2)) {
@@ -47,6 +50,8 @@ export function parseFlags(args: string[]): Flags {
   };
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
+    if (["--only", "--list", "--dir", "--min-accuracy"].includes(a) && !evalOnly.includes(a))
+      evalOnly.push(a);
     if (a === "--model") {
       const v = valueOf(a, i + 1);
       if (v !== undefined) {
@@ -99,6 +104,7 @@ export function parseFlags(args: string[]): Flags {
     list,
     unknown,
     missingValue,
+    evalOnly,
   };
 }
 
@@ -175,6 +181,14 @@ export async function main(argv: string[], client?: Anthropic): Promise<number> 
   if (extra.length) {
     console.error(
       `One log at a time: got ${flags.positionals.length} (${flags.positionals.join(", ")}); nothing was run.\n${USAGE}`,
+    );
+    return 2;
+  }
+  // `net-triage r1.log --min-accuracy 0.9` diagnosed the log (one paid call) and exited 0 as if it were gated;
+  // --only, --list and --dir were dropped the same way. They belong to eval: refused before any call.
+  if (command !== "eval" && flags.evalOnly.length) {
+    console.error(
+      `${flags.evalOnly.join(", ")} only work${flags.evalOnly.length === 1 ? "s" : ""} with eval; nothing was run.\n${USAGE}`,
     );
     return 2;
   }

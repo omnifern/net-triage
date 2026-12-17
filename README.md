@@ -142,6 +142,9 @@ Diagnosis (`--json`):
   `messages.parse()` with a Zod schema (`zodOutputFormat`), so the model is
   constrained to the schema and the result comes back already validated — no
   hand-rolled JSON parsing or code-fence stripping.
+- **Evidence is checked, not trusted.** Each quoted line is looked up in the input
+  (spacing and `...` aside). One that isn't there is marked `[not in the input]`,
+  and a warning goes to stderr, with `--json` too.
 - **Adaptive thinking** is on by default (toggle with `--no-thinking`) because
   diagnosis is reasoning-heavy and accuracy is the headline metric.
 - **Native cost tracking.** Cost is computed directly from each response's token

@@ -1,0 +1,26 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { evidenceNotInInput } from "../src/evidence.ts";
+
+const log = `R1# show ip ospf interface Gi0/1
+  Timer intervals configured,  Hello 10, Dead 40, Wait 40
+%OSPF-5-ADJCHG: Process 1, Nbr 10.0.0.2 from EXSTART to DOWN, Neighbor Down: Dead timer expired`;
+
+test("a quote copied from the log is found, whatever its spacing", () => {
+  assert.deepEqual(evidenceNotInInput(["Timer intervals configured, Hello 10, Dead 40"], log), []);
+});
+
+test("a quote shortened with ... is found when its pieces are there in order", () => {
+  const quote = "%OSPF-5-ADJCHG: ... Neighbor Down: Dead timer expired";
+  assert.deepEqual(evidenceNotInInput([quote], log), []);
+  const swapped = "Dead timer expired ... %OSPF-5-ADJCHG";
+  assert.deepEqual(evidenceNotInInput([swapped], log), [swapped]);
+});
+
+test("a line the log doesn't have is named, and so is an empty quote", () => {
+  const invented = "Timer intervals configured, Hello 30, Dead 120";
+  assert.deepEqual(evidenceNotInInput([invented, "...", "Dead timer expired"], log), [
+    invented,
+    "...",
+  ]);
+});

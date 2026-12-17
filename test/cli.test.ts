@@ -346,3 +346,35 @@ test("eval-only flags on a log are refused before any API call, never dropped wh
   assert.match(seen[1], /^--only, --dir only work with eval; nothing was run\./);
   assert.match(seen[2], /^--list only works with eval; nothing was run\./);
 });
+
+test("a quoted line the log doesn't have is marked, and warned about on stderr with --json too", async (t) => {
+  const client = {
+    messages: {
+      parse: async () => ({
+        parsed_output: {
+          issue_category: "acl_blocking_traffic",
+          severity: "high",
+          root_cause: "r",
+          evidence: ["this line is in no log"],
+          suggested_fix: "f",
+          confidence: 0.9,
+        },
+        usage: { input_tokens: 10, output_tokens: 10 },
+        stop_reason: "end_turn",
+      }),
+    },
+  } as unknown as Anthropic;
+  const out = t.mock.method(console, "log", () => {});
+  const err = t.mock.method(console, "error", () => {});
+  const said = (m: typeof out) => m.mock.calls.map((c) => c.arguments.join(" ")).join("\n");
+
+  assert.equal(await main(["fixtures/acl-block/input.txt"], client), 0);
+  assert.match(said(out), /this line is in no log {2}\[not in the input\]/);
+  assert.match(said(err), /1 of 1 evidence lines aren't in the input/);
+
+  out.mock.resetCalls();
+  err.mock.resetCalls();
+  assert.equal(await main(["fixtures/acl-block/input.txt", "--json"], client), 0);
+  assert.doesNotThrow(() => JSON.parse(said(out)));
+  assert.match(said(err), /aren't in the input/);
+});

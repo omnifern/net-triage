@@ -40,7 +40,7 @@ export interface EvalResult {
 export const CONFIDENT = 0.8;
 
 export function loadFixtures(dir: string): Fixture[] {
-  return readdirSync(dir, { withFileTypes: true })
+  const fixtures = readdirSync(dir, { withFileTypes: true })
     .filter((e) => e.isDirectory())
     .map((e) => {
       const input = readFileSync(join(dir, e.name, "input.txt"), "utf8");
@@ -64,6 +64,12 @@ export function loadFixtures(dir: string): Fixture[] {
       return { name: e.name, input, expected };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
+  // --dir pointed at one fixture, or at an empty directory, used to run 0/0 and exit 0
+  if (!fixtures.length)
+    throw new Error(
+      `no fixtures in ${dir} (each fixture is a directory holding input.txt and expected.json)`,
+    );
+  return fixtures;
 }
 
 export async function runEval(

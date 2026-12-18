@@ -95,3 +95,11 @@ test("loadFixtures names the fixture whose expected.json isn't valid JSON", () =
     /^Error: fixture "broken-one": expected\.json isn't valid JSON \(/,
   );
 });
+
+test("loadFixtures refuses a directory with no fixtures in it", () => {
+  // --dir pointed at one fixture (or an empty directory) used to run 0/0 and exit 0
+  const dir = mkdtempSync(join(tmpdir(), "nt-none-"));
+  writeFileSync(join(dir, "input.txt"), "log");
+  writeFileSync(join(dir, "expected.json"), '{"issue_category": "mtu_mismatch"}');
+  assert.throws(() => loadFixtures(dir), /^Error: no fixtures in .*nt-none-/);
+});

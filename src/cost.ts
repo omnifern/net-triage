@@ -11,12 +11,17 @@ export type Usage = {
   } | null;
 };
 
-// $ per 1,000,000 tokens
-export const MODEL_PRICING: Record<string, { input: number; output: number }> = {
-  "claude-sonnet-4-6": { input: 3, output: 15 },
-  "claude-opus-4-8": { input: 5, output: 25 },
-  "claude-haiku-4-5": { input: 1, output: 5 },
-};
+// $ per 1,000,000 tokens. cacheRead is the model's cache-hit price as a multiple of its input price, where it
+// isn't CACHE_READ: the 5.x models bill a hit lower.
+export const MODEL_PRICING: Record<string, { input: number; output: number; cacheRead?: number }> =
+  {
+    "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.025 },
+    "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.05 },
+    "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.05 },
+    "claude-sonnet-4-6": { input: 3, output: 15 },
+    "claude-opus-4-8": { input: 5, output: 25 },
+    "claude-haiku-4-5": { input: 1, output: 5 },
+  };
 
 // Prompt-cache prices as multiples of the model's input price.
 export const CACHE_WRITE_5M = 1.25;
@@ -33,6 +38,6 @@ export function costUsd(usage: Usage, model: string): number {
     usage.input_tokens * price.input +
     (written - hour) * price.input * CACHE_WRITE_5M +
     hour * price.input * CACHE_WRITE_1H +
-    (usage.cache_read_input_tokens ?? 0) * price.input * CACHE_READ;
+    (usage.cache_read_input_tokens ?? 0) * price.input * (price.cacheRead ?? CACHE_READ);
   return (inputCost + usage.output_tokens * price.output) / 1_000_000;
 }

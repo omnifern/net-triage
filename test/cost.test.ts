@@ -58,3 +58,13 @@ test("null cache fields from the API count as zero", () => {
   );
   assert.ok(Math.abs(c - 0.003) < 1e-12);
 });
+
+test("a 5.x model's cache hit is billed at its own lower rate", () => {
+  const usage = { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 20000 };
+  // plain 1000*2 + reads 20000*2*0.05 + output 500*10, all /1e6
+  assert.ok(Math.abs(costUsd(usage, "claude-sonnet-5-5") - (0.002 + 0.002 + 0.005)) < 1e-12);
+  // plain 1000*8 + reads 20000*8*0.025 + output 500*40, all /1e6
+  assert.ok(Math.abs(costUsd(usage, "claude-fable-5-2") - (0.008 + 0.004 + 0.02)) < 1e-12);
+  // plain 1000*4 + reads 20000*4*0.05 + output 500*20, all /1e6
+  assert.ok(Math.abs(costUsd(usage, "claude-opus-5-5") - (0.004 + 0.004 + 0.01)) < 1e-12);
+});

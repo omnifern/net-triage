@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
-import { diagnose, DEFAULT_MODEL } from "./diagnose.ts";
+import { diagnose, DEFAULT_MODEL, MAX_INPUT_CHARS } from "./diagnose.ts";
 import { costUsd } from "./cost.ts";
 import { ISSUE_CATEGORIES } from "./schema.ts";
 
@@ -44,6 +44,13 @@ export function loadFixtures(dir: string): Fixture[] {
     .filter((e) => e.isDirectory())
     .map((e) => {
       const input = readFileSync(join(dir, e.name, "input.txt"), "utf8");
+      // diagnose() refuses these, but only when the eval reaches them: every fixture before was already paid for
+      if (!input.trim()) throw new Error(`fixture "${e.name}": input.txt is empty`);
+      if (input.length > MAX_INPUT_CHARS)
+        throw new Error(
+          `fixture "${e.name}": input.txt is too big for one request (${input.length.toLocaleString("en-US")} ` +
+            `characters, the limit is ${MAX_INPUT_CHARS.toLocaleString("en-US")})`,
+        );
       let meta: { issue_category?: unknown } | undefined;
       try {
         meta = JSON.parse(readFileSync(join(dir, e.name, "expected.json"), "utf8"));

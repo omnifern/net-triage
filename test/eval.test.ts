@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
 import { loadFixtures, runEval, type Fixture } from "../src/eval.ts";
+import { MAX_INPUT_CHARS } from "../src/diagnose.ts";
 import { ISSUE_CATEGORIES, type Diagnosis } from "../src/schema.ts";
 
 const sample: Diagnosis = {
@@ -102,4 +103,30 @@ test("loadFixtures refuses a directory with no fixtures in it", () => {
   writeFileSync(join(dir, "input.txt"), "log");
   writeFileSync(join(dir, "expected.json"), '{"issue_category": "mtu_mismatch"}');
   assert.throws(() => loadFixtures(dir), /^Error: no fixtures in .*nt-none-/);
+});
+
+test("loadFixtures refuses an empty or oversized input.txt before any fixture is run", () => {
+  // diagnose() refused them only when the eval got there, after paying for every fixture sorted before them
+  const fixture = (input: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), "nt-input-"));
+    for (const [name, text] of [
+      ["a-fine-one", "log"],
+      ["z-bad-one", input],
+    ]) {
+      mkdirSync(join(dir, name));
+      writeFileSync(join(dir, name, "input.txt"), text);
+      writeFileSync(join(dir, name, "expected.json"), '{"issue_category": "mtu_mismatch"}');
+    }
+    return dir;
+  };
+  assert.throws(
+    () => loadFixtures(fixture("")),
+    /^Error: fixture "z-bad-one": input\.txt is empty$/,
+  );
+  assert.throws(() => loadFixtures(fixture(" \n\t\n")), /input\.txt is empty/);
+  assert.throws(
+    () => loadFixtures(fixture("x".repeat(MAX_INPUT_CHARS + 1))),
+    /^Error: fixture "z-bad-one": input\.txt is too big for one request \(600,001 characters/,
+  );
+  assert.equal(loadFixtures(fixture("x".repeat(MAX_INPUT_CHARS))).length, 2);
 });

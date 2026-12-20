@@ -68,3 +68,15 @@ test("a 5.x model's cache hit is billed at its own lower rate", () => {
   // plain 1000*4 + reads 20000*4*0.05 + output 500*20, all /1e6
   assert.ok(Math.abs(costUsd(usage, "claude-opus-5-5") - (0.004 + 0.004 + 0.01)) < 1e-12);
 });
+
+test("Haiku 5.5 bills a prompt over 100,000 tokens at its long-prompt prices", () => {
+  const short = costUsd({ input_tokens: 100_000, output_tokens: 1000 }, "claude-haiku-5-5");
+  // 100000*0.1 + 1000*0.5, /1e6
+  assert.ok(Math.abs(short - (0.01 + 0.0005)) < 1e-12);
+  const long = costUsd(
+    { input_tokens: 60_000, output_tokens: 1000, cache_read_input_tokens: 50_000 },
+    "claude-haiku-5-5",
+  );
+  // the prompt is 110,000 tokens: 60000*0.5 + 50000*0.5*0.1 + 1000*2.5, /1e6
+  assert.ok(Math.abs(long - (0.03 + 0.0025 + 0.0025)) < 1e-12);
+});

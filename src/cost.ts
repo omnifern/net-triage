@@ -31,6 +31,9 @@ export const CACHE_WRITE_5M = 1.25;
 export const CACHE_WRITE_1H = 2;
 export const CACHE_READ = 0.1;
 
+export const callsCostUsd = (usages: Usage[], model: string): number =>
+  usages.reduce((sum, usage) => sum + costUsd(usage, model), 0);
+
 export function costUsd(usage: Usage, model: string): number {
   const base = MODEL_PRICING[model];
   if (!base) throw new Error(`unknown model for pricing: ${model}`);

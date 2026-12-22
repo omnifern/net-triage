@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import type Anthropic from "@anthropic-ai/sdk";
 import { fileURLToPath } from "node:url";
 import { diagnose, DEFAULT_MODEL } from "./diagnose.ts";
-import { costUsd, MODEL_PRICING } from "./cost.ts";
+import { callsCostUsd, MODEL_PRICING } from "./cost.ts";
 import { evidenceNotInInput } from "./evidence.ts";
 import { renderDiagnosis } from "./render.ts";
 import { CONFIDENT, loadFixtures, runEval } from "./eval.ts";
@@ -258,7 +258,7 @@ export async function main(argv: string[], client?: Anthropic): Promise<number> 
   }
   const model = flags.model ?? DEFAULT_MODEL;
   const input = readInput(file);
-  const { diagnosis, usage } = await diagnose(input, {
+  const { diagnosis, usages } = await diagnose(input, {
     client,
     model,
     thinking: flags.thinking,
@@ -273,7 +273,7 @@ export async function main(argv: string[], client?: Anthropic): Promise<number> 
     );
   }
   // With --json, stdout carries only the JSON so `net-triage log --json | jq` parses; the cost goes to stderr.
-  (flags.json ? console.error : console.log)(`\nCost: $${costUsd(usage, model).toFixed(4)}`);
+  (flags.json ? console.error : console.log)(`\nCost: $${callsCostUsd(usages, model).toFixed(4)}`);
   return 0;
 }
 

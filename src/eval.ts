@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
 import { diagnose, DEFAULT_MODEL, MAX_INPUT_CHARS } from "./diagnose.ts";
-import { costUsd } from "./cost.ts";
+import { callsCostUsd } from "./cost.ts";
 import { ISSUE_CATEGORIES } from "./schema.ts";
 
 export interface Fixture {
@@ -86,7 +86,7 @@ export async function runEval(
   const model = options.model ?? DEFAULT_MODEL;
   const cases: EvalCase[] = [];
   for (const fx of fixtures) {
-    const { diagnosis, usage } = await diagnose(fx.input, {
+    const { diagnosis, usages } = await diagnose(fx.input, {
       client: options.client,
       model,
       thinking: options.thinking,
@@ -97,7 +97,7 @@ export async function runEval(
       predicted: diagnosis.issue_category,
       confidence: diagnosis.confidence,
       correct: diagnosis.issue_category === fx.expected,
-      costUsd: costUsd(usage, model),
+      costUsd: callsCostUsd(usages, model),
     });
   }
   const correct = cases.filter((c) => c.correct).length;

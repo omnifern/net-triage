@@ -31,9 +31,9 @@ test("returns the parsed diagnosis and usage, called with the right model/system
     };
   });
 
-  const { diagnosis, usage } = await diagnose("R1 down to R2", { client, thinking: false });
+  const { diagnosis, usages } = await diagnose("R1 down to R2", { client, thinking: false });
   assert.deepEqual(diagnosis, sample);
-  assert.deepEqual(usage, { input_tokens: 10, output_tokens: 5 });
+  assert.deepEqual(usages, [{ input_tokens: 10, output_tokens: 5 }]);
   assert.equal(seenModel, DEFAULT_MODEL);
   assert.ok(typeof seenSystem === "string" && (seenSystem as string).length > 0);
 });

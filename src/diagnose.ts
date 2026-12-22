@@ -38,7 +38,7 @@ export interface DiagnoseOptions {
 export async function diagnose(
   input: string,
   options: DiagnoseOptions = {},
-): Promise<{ diagnosis: Diagnosis; usage: Usage }> {
+): Promise<{ diagnosis: Diagnosis; usages: Usage[] }> {
   if (!input.trim()) {
     throw new DiagnoseError("Nothing to triage: the input is empty.", null);
   }
@@ -63,10 +63,13 @@ export async function diagnose(
   };
 
   let lastStop: string | null = null;
+  // One usage per call made: a call that came back without a diagnosis was billed all the same.
+  const usages: Usage[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     const response = await client.messages.parse(params);
+    usages.push(response.usage);
     if (response.parsed_output) {
-      return { diagnosis: response.parsed_output, usage: response.usage };
+      return { diagnosis: response.parsed_output, usages };
     }
     lastStop = response.stop_reason;
   }

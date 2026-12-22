@@ -130,3 +130,26 @@ test("loadFixtures refuses an empty or oversized input.txt before any fixture is
   );
   assert.equal(loadFixtures(fixture("x".repeat(MAX_INPUT_CHARS))).length, 2);
 });
+
+test("runEval bills the call that came back without a diagnosis and was retried", async () => {
+  let calls = 0;
+  const client = fakeClient(async () =>
+    ++calls === 1
+      ? {
+          parsed_output: null,
+          usage: { input_tokens: 1000, output_tokens: 2048 },
+          stop_reason: "max_tokens",
+        }
+      : {
+          parsed_output: sample,
+          usage: { input_tokens: 1000, output_tokens: 1000 },
+          stop_reason: "end_turn",
+        },
+  );
+  const fixtures: Fixture[] = [{ name: "a", input: "...", expected: "mtu_mismatch" }];
+  const result = await runEval(fixtures, { client, thinking: false, model: "claude-sonnet-4-6" });
+  assert.equal(calls, 2);
+  // retried: 1000*3/1e6 + 2048*15/1e6 = 0.03372; answered: 0.018
+  assert.ok(Math.abs(result.totalCostUsd - 0.05172) < 1e-9);
+  assert.ok(Math.abs(result.cases[0].costUsd - 0.05172) < 1e-9);
+});

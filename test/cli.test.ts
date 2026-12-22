@@ -30,6 +30,35 @@ test("a value flag with no following value keeps its default", () => {
   assert.equal(parseFlags(["log.txt", "--model"]).model, undefined);
 });
 
+test("a value flag also takes its value after =", () => {
+  const f = parseFlags([
+    "eval",
+    "--model=claude-opus-4-8",
+    "--only=ospf,bgp",
+    "--dir=fx",
+    "--min-accuracy=0.8",
+  ]);
+  assert.equal(f.model, "claude-opus-4-8");
+  assert.deepEqual(f.only, ["ospf", "bgp"]);
+  assert.equal(f.dir, "fx");
+  assert.equal(f.minAccuracy, 0.8);
+  assert.deepEqual(f.unknown, []);
+  assert.deepEqual(f.evalOnly, ["--only", "--dir", "--min-accuracy"]);
+});
+
+test("an = with nothing after it is a missing value, never an empty one", () => {
+  const f = parseFlags(["eval", "--model=", "--dir=", "--only=", "log.txt"]);
+  assert.equal(f.model, undefined);
+  assert.equal(f.dir, "fixtures");
+  assert.deepEqual(f.missingValue, ["--model", "--dir", "--only"]);
+  assert.deepEqual(f.positionals, ["eval", "log.txt"]);
+  assert.equal(parseFlags(["eval", "--min-accuracy="]).badMinAccuracy, "");
+});
+
+test("a flag that takes no value is still unknown with =", () => {
+  assert.deepEqual(parseFlags(["log.txt", "--json=yes"]).unknown, ["--json=yes"]);
+});
+
 test("'-' with nothing piped in is an error, never a wait on the terminal", () => {
   assert.throws(() => readInput("-", () => "never read", true), /nothing was piped/);
   assert.equal(

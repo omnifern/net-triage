@@ -98,6 +98,9 @@ node src/cli.ts eval --list --json | jq -r '.[].name'   # the same, for a script
 node src/cli.ts eval --only stp-loop-macflap,nat-acl-mismatch
 ```
 
+`--model`, `--only`, `--dir` and `--min-accuracy` also take their value after `=` (`--model=claude-opus-4-8`);
+an `=` with nothing after it is refused as a missing value.
+
 Requires Node 24+ (the CLI runs straight off TypeScript source via Node's native
 type stripping — no build step).
 

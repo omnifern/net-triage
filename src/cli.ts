@@ -28,7 +28,22 @@ export interface Flags {
   evalOnly: string[];
 }
 
-export function parseFlags(args: string[]): Flags {
+// The flags that take a value, which may also be written --flag=value.
+const VALUE_FLAGS = ["--model", "--only", "--dir", "--min-accuracy"];
+
+export function parseFlags(given: string[]): Flags {
+  // "--model=claude-opus-4-8" is "--model claude-opus-4-8". An "=" with nothing after it is a missing value: its
+  // empty slot is never a log name, and never "" taken as the model or the fixtures' folder.
+  const args: string[] = [];
+  const emptyAt = new Set<number>();
+  for (const a of given) {
+    const eq = a.indexOf("=");
+    if (a.startsWith("--") && eq > 2 && VALUE_FLAGS.includes(a.slice(0, eq))) {
+      args.push(a.slice(0, eq));
+      if (eq === a.length - 1) emptyAt.add(args.length);
+      args.push(a.slice(eq + 1));
+    } else args.push(a);
+  }
   const positionals: string[] = [];
   let model: string | undefined;
   let thinking = true;
@@ -43,13 +58,14 @@ export function parseFlags(args: string[]): Flags {
   const evalOnly: string[] = [];
   const valueOf = (flag: string, i: number): string | undefined => {
     const v = args[i];
-    if (v === undefined || (v.startsWith("--") && v.length > 2)) {
+    if (v === undefined || v === "" || (v.startsWith("--") && v.length > 2)) {
       missingValue.push(flag);
       return undefined;
     }
     return v;
   };
   for (let i = 0; i < args.length; i++) {
+    if (emptyAt.has(i)) continue; // "--dir=": said missing by its flag
     const a = args[i];
     if (["--only", "--list", "--dir", "--min-accuracy"].includes(a) && !evalOnly.includes(a))
       evalOnly.push(a);

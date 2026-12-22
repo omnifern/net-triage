@@ -24,3 +24,20 @@ test("a line the log doesn't have is named, and so is an empty quote", () => {
     "...",
   ]);
 });
+
+test("quote marks or backticks around a quote aren't part of it", () => {
+  const wrapped = [
+    '"Neighbor Down: Dead timer expired"',
+    "`Hello 10, Dead 40`",
+    "“%OSPF-5-ADJCHG: Process 1”",
+    "'Dead timer expired'",
+  ];
+  assert.deepEqual(evidenceNotInInput(wrapped, log), []);
+  assert.deepEqual(evidenceNotInInput(['"Hello 30, Dead 120"'], log), ['"Hello 30, Dead 120"']);
+  assert.deepEqual(evidenceNotInInput(['""'], log), ['""']);
+});
+
+test("a log's own quote marks still match when the quote copies them", () => {
+  const quoted = `interface Gi0/2\n description "uplink to core"`;
+  assert.deepEqual(evidenceNotInInput(['description "uplink to core"'], quoted), []);
+});

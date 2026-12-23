@@ -21,11 +21,14 @@ export const DIAGNOSTIC_SYSTEM_PROMPT = [
 
 export class DiagnoseError extends Error {
   readonly stopReason: string | null;
+  /** The calls made before giving up: each was billed. */
+  readonly usages: Usage[];
 
-  constructor(message: string, stopReason: string | null) {
+  constructor(message: string, stopReason: string | null, usages: Usage[] = []) {
     super(message);
     this.name = "DiagnoseError";
     this.stopReason = stopReason;
+    this.usages = usages;
   }
 }
 
@@ -76,5 +79,6 @@ export async function diagnose(
   throw new DiagnoseError(
     `model did not return a valid diagnosis (stop_reason=${lastStop})`,
     lastStop,
+    usages,
   );
 }

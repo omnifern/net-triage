@@ -153,3 +153,41 @@ test("runEval bills the call that came back without a diagnosis and was retried"
   assert.ok(Math.abs(result.totalCostUsd - 0.05172) < 1e-9);
   assert.ok(Math.abs(result.cases[0].costUsd - 0.05172) < 1e-9);
 });
+
+test("a fixture the model gives no diagnosis for is scored wrong and billed, and the eval goes on", async () => {
+  const client = fakeClient(async (params) =>
+    JSON.stringify(params).includes("...refused")
+      ? {
+          parsed_output: null,
+          usage: { input_tokens: 1000, output_tokens: 0 },
+          stop_reason: "refusal",
+        }
+      : {
+          parsed_output: sample,
+          usage: { input_tokens: 1000, output_tokens: 1000 },
+          stop_reason: "end_turn",
+        },
+  );
+  const fixtures: Fixture[] = [
+    { name: "a", input: "...ok", expected: "mtu_mismatch" },
+    { name: "b", input: "...refused", expected: "mtu_mismatch" },
+    { name: "c", input: "...ok", expected: "mtu_mismatch" },
+  ];
+  const result = await runEval(fixtures, { client, thinking: false, model: "claude-sonnet-4-6" });
+  assert.deepEqual(
+    result.cases.map((c) => [c.name, c.predicted, c.correct]),
+    [
+      ["a", "mtu_mismatch", true],
+      ["b", "none", false],
+      ["c", "mtu_mismatch", true],
+    ],
+  );
+  assert.equal(
+    result.cases[1].error,
+    "model did not return a valid diagnosis (stop_reason=refusal)",
+  );
+  assert.equal(result.accuracy, 2 / 3);
+  // a and c: 0.018 each; b: two calls of 1000 input tokens at $3/M = 0.006
+  assert.ok(Math.abs(result.cases[1].costUsd - 0.006) < 1e-9);
+  assert.ok(Math.abs(result.totalCostUsd - 0.042) < 1e-9);
+});

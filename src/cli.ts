@@ -249,7 +249,9 @@ export async function main(argv: string[], client?: Anthropic): Promise<number> 
     for (const c of result.cases) {
       const mark = c.correct ? "PASS" : "FAIL";
       const conf = (c.confidence * 100).toFixed(0);
-      console.log(`[${mark}] ${c.name}: ${c.predicted} (exp ${c.expected}, conf ${conf}%)`);
+      // a fixture with no diagnosis says why (a refusal, a cut-off answer), not only "none"
+      const why = c.error ? `: ${c.error}` : "";
+      console.log(`[${mark}] ${c.name}: ${c.predicted} (exp ${c.expected}, conf ${conf}%)${why}`);
     }
     console.log("\nBy category:");
     for (const category of Object.keys(result.byCategory).sort()) {

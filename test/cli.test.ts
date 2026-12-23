@@ -407,3 +407,27 @@ test("a quoted line the log doesn't have is marked, and warned about on stderr w
   assert.doesNotThrow(() => JSON.parse(said(out)));
   assert.match(said(err), /aren't in the input/);
 });
+
+test("eval prints why a fixture got no diagnosis, not just 'none'", async (t) => {
+  const client = {
+    messages: {
+      parse: async () => ({
+        parsed_output: null,
+        usage: { input_tokens: 10, output_tokens: 0 },
+        stop_reason: "refusal",
+      }),
+    },
+  } as unknown as Anthropic;
+  const out: string[] = [];
+  t.mock.method(console, "log", (s: string) => out.push(s));
+  t.mock.method(console, "error", () => {});
+  const code = await main(["eval", "--only", "mtu-mismatch", "--no-thinking"], client);
+  t.mock.restoreAll();
+  assert.equal(code, 0);
+  assert.ok(
+    out.includes(
+      "[FAIL] mtu-mismatch: none (exp mtu_mismatch, conf 0%): model did not return a valid diagnosis (stop_reason=refusal)",
+    ),
+    out.join("\n"),
+  );
+});

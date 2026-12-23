@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
-import { diagnose, DEFAULT_MODEL, MAX_INPUT_CHARS } from "./diagnose.ts";
+import { diagnose, DiagnoseError, DEFAULT_MODEL, MAX_INPUT_CHARS } from "./diagnose.ts";
 import { callsCostUsd } from "./cost.ts";
 import { ISSUE_CATEGORIES } from "./schema.ts";
 
@@ -18,6 +18,8 @@ export interface EvalCase {
   confidence: number;
   correct: boolean;
   costUsd: number;
+  /** Why there is no diagnosis, when the model gave none ("predicted" is then "none"). */
+  error?: string;
 }
 
 export interface CategoryScore {
@@ -86,11 +88,29 @@ export async function runEval(
   const model = options.model ?? DEFAULT_MODEL;
   const cases: EvalCase[] = [];
   for (const fx of fixtures) {
-    const { diagnosis, usages } = await diagnose(fx.input, {
-      client: options.client,
-      model,
-      thinking: options.thinking,
-    });
+    let result;
+    try {
+      result = await diagnose(fx.input, {
+        client: options.client,
+        model,
+        thinking: options.thinking,
+      });
+    } catch (err) {
+      // A model that gives no diagnosis got that fixture wrong. Thrown, it ended the eval with no score after every
+      // fixture before it was paid for.
+      if (!(err instanceof DiagnoseError)) throw err;
+      cases.push({
+        name: fx.name,
+        expected: fx.expected,
+        predicted: "none",
+        confidence: 0,
+        correct: false,
+        costUsd: callsCostUsd(err.usages, model),
+        error: err.message,
+      });
+      continue;
+    }
+    const { diagnosis, usages } = result;
     cases.push({
       name: fx.name,
       expected: fx.expected,

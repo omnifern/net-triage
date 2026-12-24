@@ -154,8 +154,11 @@ export function pickFixtures<T extends { name: string }>(fixtures: T[], only?: s
 export function evalExitCode(accuracy: number, min?: number): number {
   if (min === undefined) return 0;
   if (accuracy < min) {
+    // Whole percents made 15/16 against 0.94 read "94% is below 94%": decimals are added until the two differ.
+    let digits = 0;
+    while (digits < 6 && (accuracy * 100).toFixed(digits) === (min * 100).toFixed(digits)) digits++;
     console.error(
-      `Accuracy ${(accuracy * 100).toFixed(0)}% is below --min-accuracy ${(min * 100).toFixed(0)}%.`,
+      `Accuracy ${(accuracy * 100).toFixed(digits)}% is below --min-accuracy ${(min * 100).toFixed(digits)}%.`,
     );
     return 1;
   }

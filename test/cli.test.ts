@@ -98,6 +98,23 @@ test("--min-accuracy: parsed only as a fraction, and an eval below it exits 1", 
   assert.equal(evalExitCode(0.5), 0);
 });
 
+test("a failed --min-accuracy gate never reads as the same percent on both sides", () => {
+  const said: string[] = [];
+  const err = console.error;
+  console.error = (m: string) => said.push(m);
+  try {
+    // 15/16 against 0.94 used to say "Accuracy 94% is below --min-accuracy 94%."
+    assert.equal(evalExitCode(15 / 16, 0.94), 1);
+    assert.equal(evalExitCode(0.875, 0.9), 1);
+  } finally {
+    console.error = err;
+  }
+  assert.deepEqual(said, [
+    "Accuracy 93.8% is below --min-accuracy 94.0%.",
+    "Accuracy 88% is below --min-accuracy 90%.",
+  ]);
+});
+
 test("--only runs just the named fixtures and refuses a name that isn't one", () => {
   const fx = [{ name: "a" }, { name: "b" }, { name: "c" }];
   assert.deepEqual(parseFlags(["eval", "--only", "a, c"]).only, ["a", "c"]);

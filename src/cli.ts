@@ -265,6 +265,11 @@ export async function main(argv: string[], client?: Anthropic): Promise<number> 
       `Confidently wrong (${(CONFIDENT * 100).toFixed(0)}%+): ${wrong.length}` +
         (wrong.length ? ` (${wrong.join(", ")})` : ""),
     );
+    const invented = result.inventedEvidence;
+    console.log(
+      `Evidence not in the input: ${invented.length}` +
+        (invented.length ? ` (${invented.join(", ")})` : ""),
+    );
     console.log(`Total cost: $${result.totalCostUsd.toFixed(4)}`);
     return evalExitCode(result.accuracy, flags.minAccuracy);
   }

@@ -191,3 +191,33 @@ test("a fixture the model gives no diagnosis for is scored wrong and billed, and
   assert.ok(Math.abs(result.cases[1].costUsd - 0.006) < 1e-9);
   assert.ok(Math.abs(result.totalCostUsd - 0.042) < 1e-9);
 });
+
+test("runEval names the answers whose evidence isn't in the fixture, right or wrong", async () => {
+  const evidence: Record<string, string[]> = {
+    "%LINK-3-UPDOWN: Gi0/1 down": ["%LINK-3-UPDOWN: Gi0/1 down"],
+    "%OSPF-5-ADJCHG: Nbr 10.0.0.2 Down": ["%OSPF-5-ADJCHG: Nbr 10.0.0.9 Down"],
+    "%SYS-5-CONFIG_I: Configured": ['"%SYS-5-CONFIG_I: Configured"', "%MTU-3-MISMATCH on Gi0/2"],
+  };
+  const client = fakeClient(async (params) => {
+    const input = JSON.stringify(params);
+    const key = Object.keys(evidence).find((k) => input.includes(k)) as string;
+    return {
+      parsed_output: { ...sample, evidence: evidence[key] },
+      usage: { input_tokens: 1, output_tokens: 1 },
+      stop_reason: "end_turn",
+    };
+  });
+  const fixtures: Fixture[] = [
+    { name: "quoted", input: "%LINK-3-UPDOWN: Gi0/1 down", expected: "mtu_mismatch" },
+    { name: "wrong-address", input: "%OSPF-5-ADJCHG: Nbr 10.0.0.2 Down", expected: "mtu_mismatch" },
+    { name: "one-made-up", input: "%SYS-5-CONFIG_I: Configured", expected: "stp_loop" },
+  ];
+  const result = await runEval(fixtures, { client, thinking: false, model: "claude-sonnet-4-6" });
+  // a right category with a made-up line still passes on accuracy; it is named here so it isn't taken as grounded
+  assert.equal(result.correct, 2);
+  assert.deepEqual(result.inventedEvidence, ["wrong-address", "one-made-up"]);
+  assert.deepEqual(
+    result.cases.map((c) => c.notInInput),
+    [[], ["%OSPF-5-ADJCHG: Nbr 10.0.0.9 Down"], ["%MTU-3-MISMATCH on Gi0/2"]],
+  );
+});

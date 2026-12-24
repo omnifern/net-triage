@@ -54,8 +54,10 @@ Total cost: $0.1977
 
 Under the accuracy line it also counts the answers that were wrong *and* confident
 (80% or more), and names them: a confidently wrong diagnosis is the one an operator
-acts on without checking, so it matters more than a hesitant miss. (The run above
-predates that line.)
+acts on without checking, so it matters more than a hesitant miss. The next line
+names the answers, right or wrong, that quote a line the fixture doesn't contain:
+accuracy scores only the category, so a right category on made-up evidence would
+otherwise pass as grounded. (The run above predates both lines.)
 
 The score depends on the model, so it is meant to be reproduced rather than taken
 on faith — run it with your own key. The fixtures are deliberately clear-cut: the
@@ -147,7 +149,8 @@ Diagnosis (`--json`):
   hand-rolled JSON parsing or code-fence stripping.
 - **Evidence is checked, not trusted.** Each quoted line is looked up in the input
   (spacing and `...` aside). One that isn't there is marked `[not in the input]`,
-  and a warning goes to stderr, with `--json` too.
+  and a warning goes to stderr, with `--json` too. `eval` runs the same check on every
+  fixture and names the ones that failed it.
 - **Adaptive thinking** is on by default (toggle with `--no-thinking`) because
   diagnosis is reasoning-heavy and accuracy is the headline metric.
 - **Native cost tracking.** Cost is computed directly from each response's token

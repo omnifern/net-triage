@@ -431,3 +431,30 @@ test("eval prints why a fixture got no diagnosis, not just 'none'", async (t) =>
     out.join("\n"),
   );
 });
+
+test("eval prints which answers quote a line that isn't in their fixture", async (t) => {
+  const client = {
+    messages: {
+      parse: async () => ({
+        parsed_output: {
+          issue_category: "mtu_mismatch",
+          severity: "high",
+          root_cause: "MTU 9000 on one side, 1500 on the other",
+          evidence: ["MTU 9000 bytes", "%IP-4-FRAG: fragmentation needed on Gi0/1"],
+          suggested_fix: "match the MTU on both interfaces",
+          confidence: 0.9,
+        },
+        usage: { input_tokens: 10, output_tokens: 5 },
+        stop_reason: "end_turn",
+      }),
+    },
+  } as unknown as Anthropic;
+  const out: string[] = [];
+  t.mock.method(console, "log", (s: string) => out.push(s));
+  t.mock.method(console, "error", () => {});
+  const code = await main(["eval", "--only", "mtu-mismatch", "--no-thinking"], client);
+  t.mock.restoreAll();
+  assert.equal(code, 0);
+  assert.ok(out.includes("[PASS] mtu-mismatch: mtu_mismatch (exp mtu_mismatch, conf 90%)"));
+  assert.ok(out.includes("Evidence not in the input: 1 (mtu-mismatch)"), out.join("\n"));
+});

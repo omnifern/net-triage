@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
 import { diagnose, DiagnoseError, DEFAULT_MODEL, MAX_INPUT_CHARS } from "./diagnose.ts";
 import { callsCostUsd } from "./cost.ts";
+import { evidenceNotInInput } from "./evidence.ts";
 import { ISSUE_CATEGORIES } from "./schema.ts";
 
 export interface Fixture {
@@ -17,6 +18,8 @@ export interface EvalCase {
   predicted: string;
   confidence: number;
   correct: boolean;
+  /** The evidence quotes that aren't in the fixture's input (the same check the CLI marks "[not in the input]"). */
+  notInInput: string[];
   costUsd: number;
   /** Why there is no diagnosis, when the model gave none ("predicted" is then "none"). */
   error?: string;
@@ -36,6 +39,9 @@ export interface EvalResult {
   byCategory: Record<string, CategoryScore>;
   /** Wrong answers given with confidence at or above CONFIDENT: the ones an operator would act on without checking. */
   confidentlyWrong: string[];
+  /** Answers, right or wrong, quoting a line that isn't in the fixture: a right category on made-up evidence
+   *  still counts toward accuracy, and this keeps it from being read as grounded. */
+  inventedEvidence: string[];
 }
 
 /** The confidence at which a wrong diagnosis counts as confidently wrong. */
@@ -105,6 +111,7 @@ export async function runEval(
         predicted: "none",
         confidence: 0,
         correct: false,
+        notInInput: [],
         costUsd: callsCostUsd(err.usages, model),
         error: err.message,
       });
@@ -117,6 +124,7 @@ export async function runEval(
       predicted: diagnosis.issue_category,
       confidence: diagnosis.confidence,
       correct: diagnosis.issue_category === fx.expected,
+      notInInput: evidenceNotInInput(diagnosis.evidence, fx.input),
       costUsd: callsCostUsd(usages, model),
     });
   }
@@ -138,5 +146,6 @@ export async function runEval(
     confidentlyWrong: cases
       .filter((c) => !c.correct && c.confidence >= CONFIDENT)
       .map((c) => c.name),
+    inventedEvidence: cases.filter((c) => c.notInInput.length > 0).map((c) => c.name),
   };
 }

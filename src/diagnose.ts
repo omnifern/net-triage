@@ -75,6 +75,8 @@ export async function diagnose(
       return { diagnosis: response.parsed_output, usages };
     }
     lastStop = response.stop_reason;
+    // The same request is refused again: a second call would only be billed
+    if (lastStop === "refusal") break;
   }
   throw new DiagnoseError(
     `model did not return a valid diagnosis (stop_reason=${lastStop})`,

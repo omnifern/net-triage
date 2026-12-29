@@ -187,9 +187,9 @@ test("a fixture the model gives no diagnosis for is scored wrong and billed, and
     "model did not return a valid diagnosis (stop_reason=refusal)",
   );
   assert.equal(result.accuracy, 2 / 3);
-  // a and c: 0.018 each; b: two calls of 1000 input tokens at $3/M = 0.006
-  assert.ok(Math.abs(result.cases[1].costUsd - 0.006) < 1e-9);
-  assert.ok(Math.abs(result.totalCostUsd - 0.042) < 1e-9);
+  // a and c: 0.018 each; b: one call (a refusal isn't retried) of 1000 input tokens at $3/M = 0.003
+  assert.ok(Math.abs(result.cases[1].costUsd - 0.003) < 1e-9);
+  assert.ok(Math.abs(result.totalCostUsd - 0.039) < 1e-9);
 });
 
 test("runEval names the answers whose evidence isn't in the fixture, right or wrong", async () => {

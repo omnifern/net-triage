@@ -45,15 +45,35 @@ test("retries once then throws DiagnoseError on null parsed_output", async () =>
     return {
       parsed_output: null,
       usage: { input_tokens: 1, output_tokens: 0 },
+      stop_reason: "end_turn",
+    };
+  });
+
+  await assert.rejects(
+    () => diagnose("garbage input", { client, thinking: false }),
+    (err: unknown) =>
+      err instanceof DiagnoseError && err.stopReason === "end_turn" && err.usages.length === 2,
+  );
+  assert.equal(calls, 2);
+});
+
+test("a refusal isn't retried: the same request is refused again, and each call is billed", async () => {
+  let calls = 0;
+  const client = fakeClient(async () => {
+    calls++;
+    return {
+      parsed_output: null,
+      usage: { input_tokens: 40, output_tokens: 3 },
       stop_reason: "refusal",
     };
   });
 
   await assert.rejects(
     () => diagnose("garbage input", { client, thinking: false }),
-    (err: unknown) => err instanceof DiagnoseError && err.stopReason === "refusal",
+    (err: unknown) =>
+      err instanceof DiagnoseError && err.stopReason === "refusal" && err.usages.length === 1,
   );
-  assert.equal(calls, 2);
+  assert.equal(calls, 1);
 });
 
 test("an empty input is refused before any call", async () => {

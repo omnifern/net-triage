@@ -69,7 +69,10 @@ export async function diagnose(
   // One usage per call made: a call that came back without a diagnosis was billed all the same.
   const usages: Usage[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
-    const response = await client.messages.parse(params);
+    // Cut off at max_tokens (adaptive thinking can spend most of it), the same request is cut off again:
+    // the retry gets four times the room
+    const maxTokens: number = lastStop === "max_tokens" ? params.max_tokens * 4 : params.max_tokens;
+    const response = await client.messages.parse({ ...params, max_tokens: maxTokens });
     usages.push(response.usage);
     if (response.parsed_output) {
       return { diagnosis: response.parsed_output, usages };

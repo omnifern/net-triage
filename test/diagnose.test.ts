@@ -76,6 +76,45 @@ test("a refusal isn't retried: the same request is refused again, and each call 
   assert.equal(calls, 1);
 });
 
+test("a retry after an answer cut off at max_tokens gets more room", async () => {
+  const seen: number[] = [];
+  const client = fakeClient(async (params) => {
+    const max = (params as { max_tokens: number }).max_tokens;
+    seen.push(max);
+    return max > 2048
+      ? {
+          parsed_output: sample,
+          usage: { input_tokens: 10, output_tokens: 2500 },
+          stop_reason: "end_turn",
+        }
+      : {
+          parsed_output: null,
+          usage: { input_tokens: 10, output_tokens: 2048 },
+          stop_reason: "max_tokens",
+        };
+  });
+
+  const { diagnosis, usages } = await diagnose("R1 down to R2", { client });
+  assert.deepEqual(diagnosis, sample);
+  assert.deepEqual(seen, [2048, 8192]);
+  assert.equal(usages.length, 2);
+});
+
+test("a retry after any other answer with no diagnosis is the same request", async () => {
+  const seen: number[] = [];
+  const client = fakeClient(async (params) => {
+    seen.push((params as { max_tokens: number }).max_tokens);
+    return {
+      parsed_output: null,
+      usage: { input_tokens: 1, output_tokens: 0 },
+      stop_reason: "end_turn",
+    };
+  });
+
+  await assert.rejects(() => diagnose("R1 down to R2", { client }), DiagnoseError);
+  assert.deepEqual(seen, [2048, 2048]);
+});
+
 test("an empty input is refused before any call", async () => {
   let called = false;
   const client = fakeClient(async () => {

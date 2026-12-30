@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import type Anthropic from "@anthropic-ai/sdk";
 import { fileURLToPath } from "node:url";
 import { diagnose, DEFAULT_MODEL } from "./diagnose.ts";
@@ -303,7 +303,8 @@ export async function main(argv: string[], client?: Anthropic): Promise<number> 
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// npm installs the command as a link to this file: compared unresolved, it ran nothing and exited 0.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main(process.argv.slice(2))
     .then((code) => {
       process.exitCode = code;

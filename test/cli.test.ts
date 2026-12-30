@@ -1,4 +1,9 @@
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import type Anthropic from "@anthropic-ai/sdk";
 import {
@@ -474,4 +479,17 @@ test("eval prints which answers quote a line that isn't in their fixture", async
   assert.equal(code, 0);
   assert.ok(out.includes("[PASS] mtu-mismatch: mtu_mismatch (exp mtu_mismatch, conf 90%)"));
   assert.ok(out.includes("Evidence not in the input: 1 (mtu-mismatch)"), out.join("\n"));
+});
+
+test("runs when it's started through a link, as npm installs a command", () => {
+  const dir = mkdtempSync(join(tmpdir(), "net-triage-"));
+  try {
+    const link = join(dir, "net-triage");
+    symlinkSync(fileURLToPath(new URL("../src/cli.ts", import.meta.url)), link);
+    const run = spawnSync(process.execPath, [link], { encoding: "utf8" });
+    assert.match(run.stderr, /usage: net-triage/);
+    assert.equal(run.status, 2);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });

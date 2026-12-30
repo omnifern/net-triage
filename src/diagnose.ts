@@ -32,6 +32,20 @@ export class DiagnoseError extends Error {
   }
 }
 
+// The SDK throws from messages.parse() when the answer isn't whole JSON (cut off at max_tokens, or a refusal in
+// words), so the retry below never saw its stop_reason, and an eval ended there. No diagnosis is null instead.
+const DIAGNOSIS_FORMAT = zodOutputFormat(DiagnosisSchema);
+const diagnosisFormat = {
+  ...DIAGNOSIS_FORMAT,
+  parse: (content: string): Diagnosis | null => {
+    try {
+      return DIAGNOSIS_FORMAT.parse(content);
+    } catch {
+      return null;
+    }
+  },
+};
+
 export interface DiagnoseOptions {
   client?: Anthropic;
   model?: string;
@@ -60,7 +74,7 @@ export async function diagnose(
     model,
     max_tokens: 2048,
     ...(thinking ? { thinking: { type: "adaptive" as const } } : {}),
-    output_config: { format: zodOutputFormat(DiagnosisSchema) },
+    output_config: { format: diagnosisFormat },
     system: DIAGNOSTIC_SYSTEM_PROMPT,
     messages: [{ role: "user" as const, content: input }],
   };

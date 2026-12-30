@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { diagnose, DiagnoseError, DEFAULT_MODEL, MAX_INPUT_CHARS } from "../src/diagnose.ts";
 import type { Diagnosis } from "../src/schema.ts";
 
@@ -137,4 +137,56 @@ test("an input too big for one request is refused before any call, with how big 
     (e: unknown) => e instanceof DiagnoseError && /too big/.test((e as Error).message),
   );
   assert.equal(called, false);
+});
+
+// The fakes above hand back parsed_output themselves; these go through the SDK's own parsing, with only the network faked.
+function sdkClient(answers: { text: string; stop_reason: string }[], seen: number[]): Anthropic {
+  return new Anthropic({
+    apiKey: "test",
+    maxRetries: 0,
+    fetch: async (_url, init) => {
+      seen.push((JSON.parse(String(init?.body)) as { max_tokens: number }).max_tokens);
+      const { text, stop_reason } = answers[seen.length - 1];
+      const body = {
+        id: "msg_1",
+        type: "message",
+        role: "assistant",
+        model: DEFAULT_MODEL,
+        content: [{ type: "text", text }],
+        stop_reason,
+        stop_sequence: null,
+        usage: { input_tokens: 10, output_tokens: 5 },
+      };
+      return new Response(JSON.stringify(body), {
+        headers: { "content-type": "application/json" },
+      });
+    },
+  });
+}
+
+test("an answer cut off mid-JSON is asked for again with more room", async () => {
+  const seen: number[] = [];
+  const whole = JSON.stringify(sample);
+  const client = sdkClient(
+    [
+      { text: whole.slice(0, 60), stop_reason: "max_tokens" },
+      { text: whole, stop_reason: "end_turn" },
+    ],
+    seen,
+  );
+  const { diagnosis, usages } = await diagnose("R1 down to R2", { client });
+  assert.deepEqual(diagnosis, sample);
+  assert.deepEqual(seen, [2048, 8192]);
+  assert.equal(usages.length, 2);
+});
+
+test("a refusal in words is a DiagnoseError with its one call's cost, not a parse error", async () => {
+  const seen: number[] = [];
+  const client = sdkClient([{ text: "I can't help with that.", stop_reason: "refusal" }], seen);
+  await assert.rejects(
+    () => diagnose("R1 down to R2", { client }),
+    (err: unknown) =>
+      err instanceof DiagnoseError && err.stopReason === "refusal" && err.usages.length === 1,
+  );
+  assert.equal(seen.length, 1);
 });

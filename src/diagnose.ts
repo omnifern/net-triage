@@ -48,6 +48,8 @@ const diagnosisFormat = {
 
 // Adaptive thinking came with the 4.6 models; asked for on Claude Haiku 4.5, the API answers 400.
 const NO_ADAPTIVE_THINKING = /^claude-haiku-4-5\b/;
+// These think unless they are told not to: leaving the setting out doesn't turn it off.
+const THINKS_BY_DEFAULT = /^claude-(haiku-5-5|sonnet-5|opus-5)(-\d{8})?$/;
 
 export interface DiagnoseOptions {
   client?: Anthropic;
@@ -76,7 +78,11 @@ export async function diagnose(
   const params = {
     model,
     max_tokens: 2048,
-    ...(thinking ? { thinking: { type: "adaptive" as const } } : {}),
+    ...(thinking
+      ? { thinking: { type: "adaptive" as const } }
+      : THINKS_BY_DEFAULT.test(model)
+        ? { thinking: { type: "disabled" as const } }
+        : {}),
     output_config: { format: diagnosisFormat },
     system: DIAGNOSTIC_SYSTEM_PROMPT,
     messages: [{ role: "user" as const, content: input }],

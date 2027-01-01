@@ -217,3 +217,35 @@ test("asks for adaptive thinking only of a model that has it", async () => {
     [DEFAULT_MODEL]: { type: "adaptive" },
   });
 });
+
+test("--no-thinking turns thinking off on a model that thinks by default", async () => {
+  const seen: Record<string, unknown> = {};
+  const client = fakeClient(async (params) => {
+    const p = params as { model: string; thinking?: unknown };
+    seen[p.model] = p.thinking;
+    return {
+      parsed_output: sample,
+      usage: { input_tokens: 1, output_tokens: 1 },
+      stop_reason: "end_turn",
+    };
+  });
+  const models = [
+    "claude-haiku-5-5",
+    "claude-opus-5",
+    "claude-sonnet-5",
+    "claude-opus-5-5",
+    "claude-haiku-4-5",
+  ];
+  for (const model of [...models, DEFAULT_MODEL]) {
+    await diagnose("R1 down to R2", { client, model, thinking: false });
+  }
+  assert.deepEqual(seen, {
+    "claude-haiku-5-5": { type: "disabled" },
+    "claude-opus-5": { type: "disabled" },
+    "claude-sonnet-5": { type: "disabled" },
+    // refuses "disabled" with a 400
+    "claude-opus-5-5": undefined,
+    "claude-haiku-4-5": undefined,
+    [DEFAULT_MODEL]: undefined,
+  });
+});

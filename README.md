@@ -152,7 +152,8 @@ Diagnosis (`--json`):
   and a warning goes to stderr, with `--json` too. `eval` runs the same check on every
   fixture and names the ones that failed it.
 - **Adaptive thinking** is on by default (toggle with `--no-thinking`) because
-  diagnosis is reasoning-heavy and accuracy is the headline metric.
+  diagnosis is reasoning-heavy and accuracy is the headline metric. Claude Haiku 4.5
+  doesn't support it, so `--model claude-haiku-4-5` runs without thinking.
 - **Native cost tracking.** Cost is computed directly from each response's token
   `usage` and a per-model price table — no extra dependency.
 - **Testable without an API key.** The diagnostic agent's Anthropic client is

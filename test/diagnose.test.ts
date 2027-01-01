@@ -190,3 +190,30 @@ test("a refusal in words is a DiagnoseError with its one call's cost, not a pars
   );
   assert.equal(seen.length, 1);
 });
+
+test("asks for adaptive thinking only of a model that has it", async () => {
+  const seen: Record<string, unknown> = {};
+  const client = fakeClient(async (params) => {
+    const p = params as { model: string; thinking?: unknown };
+    seen[p.model] = p.thinking;
+    return {
+      parsed_output: sample,
+      usage: { input_tokens: 1, output_tokens: 1 },
+      stop_reason: "end_turn",
+    };
+  });
+  for (const model of [
+    "claude-haiku-4-5",
+    "claude-haiku-4-5-20251001",
+    "claude-haiku-5-5",
+    DEFAULT_MODEL,
+  ]) {
+    await diagnose("R1 down to R2", { client, model });
+  }
+  assert.deepEqual(seen, {
+    "claude-haiku-4-5": undefined,
+    "claude-haiku-4-5-20251001": undefined,
+    "claude-haiku-5-5": { type: "adaptive" },
+    [DEFAULT_MODEL]: { type: "adaptive" },
+  });
+});

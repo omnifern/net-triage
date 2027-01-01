@@ -46,6 +46,9 @@ const diagnosisFormat = {
   },
 };
 
+// Adaptive thinking came with the 4.6 models; asked for on Claude Haiku 4.5, the API answers 400.
+const NO_ADAPTIVE_THINKING = /^claude-haiku-4-5\b/;
+
 export interface DiagnoseOptions {
   client?: Anthropic;
   model?: string;
@@ -68,7 +71,7 @@ export async function diagnose(
   }
   const client = options.client ?? new Anthropic();
   const model = options.model ?? DEFAULT_MODEL;
-  const thinking = options.thinking ?? true;
+  const thinking = (options.thinking ?? true) && !NO_ADAPTIVE_THINKING.test(model);
 
   const params = {
     model,

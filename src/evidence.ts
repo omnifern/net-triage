@@ -21,8 +21,11 @@ function inLog(quote: string, log: string): boolean {
 }
 
 /** The evidence quotes that aren't in the input: the model was told to copy them verbatim, and this checks it did.
- *  A quote is looked for as written, then without the marks around it, so a log's own quotes still match. */
+ *  A quote is looked for as written, then without the marks around it, so a log's own quotes still match.
+ *  A whole line is matched before "..." is read as left-out text: a failed ping prints a line of only dots. */
 export function evidenceNotInInput(evidence: string[], input: string): string[] {
   const log = squash(input);
-  return evidence.filter((quote) => !inLog(quote, log) && !inLog(quote.replace(WRAP, ""), log));
+  const lines = new Set(input.split("\n").map(squash).filter(Boolean));
+  const found = (quote: string): boolean => lines.has(squash(quote)) || inLog(quote, log);
+  return evidence.filter((quote) => !found(quote) && !found(quote.replace(WRAP, "")));
 }

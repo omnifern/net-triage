@@ -41,3 +41,10 @@ test("a log's own quote marks still match when the quote copies them", () => {
   const quoted = `interface Gi0/2\n description "uplink to core"`;
   assert.deepEqual(evidenceNotInInput(['description "uplink to core"'], quoted), []);
 });
+
+test("a line of nothing but dots, a failed ping, is found when the log has that line", () => {
+  const ping = `Packet sent with the DF bit set\n.....\nSuccess rate is 0 percent (0/5)`;
+  assert.deepEqual(evidenceNotInInput([".....", "`.....`"], ping), []);
+  assert.deepEqual(evidenceNotInInput(["..."], ping), ["..."]);
+  assert.deepEqual(evidenceNotInInput(["....."], log), ["....."]);
+});

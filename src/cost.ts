@@ -19,6 +19,8 @@ type Price = { input: number; output: number; cacheRead?: number };
 export const MODEL_PRICING: Record<string, Price & { long?: Price & { over: number } }> = {
   "claude-haiku-5-5": { input: 0.1, output: 0.5, long: { over: 100_000, input: 0.5, output: 2.5 } },
   "claude-fable-5-2": { input: 8, output: 40, cacheRead: 0.025 },
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.05 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.05 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.05 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.05 },
   "claude-sonnet-4-6": { input: 3, output: 15 },

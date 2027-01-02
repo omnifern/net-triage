@@ -80,3 +80,13 @@ test("Haiku 5.5 bills a prompt over 100,000 tokens at its long-prompt prices", (
   // the prompt is 110,000 tokens: 60000*0.5 + 50000*0.5*0.1 + 1000*2.5, /1e6
   assert.ok(Math.abs(long - (0.03 + 0.0025 + 0.0025)) < 1e-12);
 });
+
+test("the 5.6 models are priced, cache hits at a twentieth of the input price", () => {
+  const usage = {
+    input_tokens: 1_000_000,
+    output_tokens: 1_000_000,
+    cache_read_input_tokens: 1_000_000,
+  };
+  assert.equal(costUsd(usage, "claude-opus-5-6").toFixed(4), "24.2000");
+  assert.equal(costUsd(usage, "claude-sonnet-5-6").toFixed(4), "12.1000");
+});
